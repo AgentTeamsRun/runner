@@ -163,6 +163,9 @@ export const maybeAutoUpdate = async (
   deps: AutoUpdateDeps = {},
 ): Promise<{ cliUpdated: boolean; runnerUpdated: boolean }> => {
   if (!meta) return { cliUpdated: false, runnerUpdated: false };
+  // A host app (AgentTeams Desktop) ships and updates this runner and the CLI itself.
+  // A global npm install would neither reach those copies nor be something the user asked for.
+  if (process.env.AGENTTEAMS_RUNNER_MANAGED === '1') return { cliUpdated: false, runnerUpdated: false };
 
   const resolvedRunExecutableSync = deps.runExecutableSync ?? runExecutableSync;
   const resolvedLogger = deps.logger ?? logger;

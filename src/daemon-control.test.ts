@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   executeRestartRequest,
+  MANAGED_RUNNER_RESTART_EXIT_CODE,
   prepareDetachedRestartHandoff,
   restartDaemon,
   waitForDaemonToStart,
@@ -129,6 +130,52 @@ test('waitForDaemonToStart gives up after the deadline and reports not running',
   assert.equal(status.running, false);
   // Stops polling once now() passes the deadline instead of looping forever.
   assert.ok(checks >= 1);
+});
+
+test('executeRestartRequest hands a host-managed runner back to its host without touching autostart', async () => {
+  const exitCodes: number[] = [];
+  const calls: string[] = [];
+
+  const result = await executeRestartRequest({
+    managedByHost: true,
+    getAutostartStatus: () => {
+      calls.push('autostart');
+      return { registered: true, platform: 'launchd' };
+    },
+    spawnDetachedDaemon: () => {
+      calls.push('spawn');
+    },
+    acknowledgeRestart: async () => {
+      calls.push('ack');
+    },
+    platform: () => 'win32',
+    processExit: (code) => {
+      exitCodes.push(code);
+    },
+    logger: { info: () => undefined },
+  });
+
+  assert.deepEqual(calls, ['ack']);
+  assert.deepEqual(exitCodes, [MANAGED_RUNNER_RESTART_EXIT_CODE]);
+  assert.equal(result.status, 'acknowledged');
+});
+
+test('executeRestartRequest keeps a host-managed runner alive when the acknowledgement fails', async () => {
+  const exitCodes: number[] = [];
+
+  const result = await executeRestartRequest({
+    managedByHost: true,
+    acknowledgeRestart: async () => {
+      throw new Error('offline');
+    },
+    processExit: (code) => {
+      exitCodes.push(code);
+    },
+    logger: { info: () => undefined },
+  });
+
+  assert.deepEqual(exitCodes, []);
+  assert.equal(result.status, 'retryable-failure');
 });
 
 test('executeRestartRequest exits non-zero when supervised by launchd', async () => {

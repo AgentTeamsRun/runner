@@ -980,3 +980,30 @@ test('maybeAutoUpdate does not probe the installed CLI version while no failure 
   await maybeAutoUpdate(meta, deps);
   assert.equal(listCount, 1, '차단 상태가 없으면 설치 주기 밖에서 npm list를 돌리지 않는다');
 });
+
+test('maybeAutoUpdate installs nothing when a host app manages this runner', async () => {
+  resetAutoUpdateState();
+  const previous = process.env.AGENTTEAMS_RUNNER_MANAGED;
+  process.env.AGENTTEAMS_RUNNER_MANAGED = '1';
+
+  let executed = false;
+  try {
+    const result = await maybeAutoUpdate(
+      { cliLatestVersion: '99.9.9', runnerLatestVersion: '99.9.9' },
+      {
+        runExecutableSync: () => {
+          executed = true;
+          return '';
+        },
+        logger: { info: () => {}, warn: () => {}, error: () => {} },
+        now: () => Date.now(),
+        canWriteGlobalNpmRoot: () => true,
+      },
+    );
+    assert.deepEqual(result, { cliUpdated: false, runnerUpdated: false });
+    assert.equal(executed, false, 'no npm command should run for a managed runner');
+  } finally {
+    if (previous === undefined) delete process.env.AGENTTEAMS_RUNNER_MANAGED;
+    else process.env.AGENTTEAMS_RUNNER_MANAGED = previous;
+  }
+});

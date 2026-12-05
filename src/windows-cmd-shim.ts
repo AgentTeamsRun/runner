@@ -12,6 +12,11 @@ export type WindowsCmdShimDeps = {
   isFile?: (path: string) => boolean;
   /** shim이 `node`를 PATH에서 찾으라고 할 때 쓸 node 실행 파일. */
   nodeExecutablePath?: string;
+  /**
+   * 지금 이 프로세스를 돌리는 실행 파일이 node인지. 호스트 앱(AgentTeams Desktop)이 자기 런타임으로 돌리는
+   * 관리 Runner에서는 아니다 — 그 실행 파일로 스크립트를 띄우면 node가 아니라 앱이 뜬다.
+   */
+  hostIsNode?: boolean;
 };
 
 const MAX_SHIM_BYTES = 16 * 1024;
@@ -93,6 +98,13 @@ export const resolveWindowsCmdShimTarget = (
   // shim과 같은 순서: 옆에 node.exe가 있으면 그것을, 없으면 PATH의 node를 쓴다. 데몬 자신이 node로
   // 돌고 있으므로 PATH의 node 대신 지금 실행 중인 node를 쓴다(PATH 조회가 실패할 일이 없다).
   const bundledNode = win32.join(shimDirectory, 'node.exe');
-  const executablePath = isFile(bundledNode) ? bundledNode : (deps.nodeExecutablePath ?? process.execPath);
-  return { executablePath, leadingArgs: [scriptPath] };
+  if (isFile(bundledNode)) {
+    return { executablePath: bundledNode, leadingArgs: [scriptPath] };
+  }
+  if (deps.nodeExecutablePath) {
+    return { executablePath: deps.nodeExecutablePath, leadingArgs: [scriptPath] };
+  }
+  // 이 프로세스가 node로 돌고 있지 않으면 쓸 node를 알 수 없다. 추측하지 않고 shim에 맡긴다(PATH의 node를 찾는다).
+  const hostIsNode = deps.hostIsNode ?? process.env.AGENTTEAMS_RUNNER_MANAGED !== '1';
+  return hostIsNode ? { executablePath: process.execPath, leadingArgs: [scriptPath] } : null;
 };
