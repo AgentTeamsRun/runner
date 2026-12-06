@@ -4,7 +4,15 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readProcessStartTime } from './process-identity.js';
 
-const PID_FILE_PATH = join(homedir(), '.agentteams', 'daemon.pid');
+// A runner managed by a host app (AgentTeams Desktop) may run next to one the user installed
+// themselves. Sharing one PID file would let either instance overwrite or delete the other's
+// record — `agentrunner status/stop/restart` would then act on the wrong process — so the
+// managed instance keeps its own file.
+const PID_FILE_PATH = join(
+  homedir(),
+  '.agentteams',
+  process.env.AGENTTEAMS_RUNNER_MANAGED === '1' ? 'daemon-managed.pid' : 'daemon.pid',
+);
 
 /**
  * A runner instance, not just a PID. Windows reuses PIDs aggressively and a

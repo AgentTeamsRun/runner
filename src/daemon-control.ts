@@ -93,7 +93,15 @@ type ExecuteRestartDeps = {
   platform?: typeof getPlatform;
   processExit?: (code: number) => void;
   logger?: Pick<typeof logger, 'info'>;
+  /** Whether a host app owns this runner's lifecycle. Defaults to the managed-runner environment marker. */
+  managedByHost?: boolean;
 };
+
+/**
+ * Exit code a host-managed runner uses to ask its host for a restart (EX_TEMPFAIL). The host app
+ * (AgentTeams Desktop) starts the runner again when it sees this code.
+ */
+export const MANAGED_RUNNER_RESTART_EXIT_CODE = 75;
 
 const restartPollIntervalMs = 100;
 const stopTimeoutMs = 10_000;
@@ -348,6 +356,29 @@ export const executeRestartRequest = async (deps: ExecuteRestartDeps = {}): Prom
   const resolvedPlatform = (deps.platform ?? getPlatform)();
   const exitProcess = deps.processExit ?? ((code: number) => process.exit(code));
   const resolvedLogger = deps.logger ?? logger;
+
+  // A runner managed by a host app (AgentTeams Desktop) has no supervisor of its own and must not
+  // touch the user's autostart registration or spawn a detached replacement the host cannot see.
+  // It acknowledges and exits with a code the host recognizes; the host starts it again.
+  if (deps.managedByHost ?? process.env.AGENTTEAMS_RUNNER_MANAGED === '1') {
+    const handoffId = randomUUID();
+    try {
+      await acknowledgeRestart();
+    } catch (error) {
+      return {
+        status: 'retryable-failure',
+        handoffId,
+        replacementReady: false,
+        acknowledged: false,
+        retryableFailure: true,
+        reason: 'acknowledgement-failed',
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+    resolvedLogger.info('Restart requested — handing back to the host app');
+    exitProcess(MANAGED_RUNNER_RESTART_EXIT_CODE);
+    return { status: 'acknowledged', handoffId, replacementReady: true, acknowledged: true, retryableFailure: false };
+  }
 
   let autostartStatus = resolvedGetAutostartStatus();
   if (resolvedPlatform === 'win32' || autostartStatus.platform === 'task-scheduler') {

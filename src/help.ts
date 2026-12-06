@@ -36,6 +36,7 @@ Commands:
 
 Options:
   --no-autostart              Skip autostart registration (init only)
+  --token-stdin               Read the token from standard input (init only)
   -h, --help                  Show help
   -v, --version               Show version
 `;

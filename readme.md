@@ -56,6 +56,7 @@ The `init` command:
 
 - `--token <token>` — **Required**. Daemon token issued from the web UI
 - `--no-autostart` — Optional. Skip autostart registration (manual start only)
+- `--token-stdin` — Optional. Read the token from standard input instead of `--token`, so it does not appear in the process list. The token is also read from `AGENTTEAMS_DAEMON_TOKEN` when neither flag is given
 
 Examples:
 
@@ -65,6 +66,9 @@ agentrunner init --token daemon_xxxxx
 
 # Token-only setup (no autostart)
 agentrunner init --token daemon_xxxxx --no-autostart
+
+# Token from standard input
+printf '%s' "$DAEMON_TOKEN" | agentrunner init --token-stdin
 ```
 
 ### 2. Start (`start`)

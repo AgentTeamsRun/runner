@@ -12,6 +12,34 @@ import { runUpdateCommand } from './commands/update.js';
 import { logger } from './logger.js';
 import { buildHelpText } from './help.js';
 
+// When a host app (AgentTeams Desktop) runs this runner on its own Electron runtime, that marker
+// must not leak into the AI tools this runner spawns — an Electron-based tool would start as Node.
+if (process.env.AGENTTEAMS_RUNNER_MANAGED === '1') {
+  delete process.env.ELECTRON_RUN_AS_NODE;
+
+  // A managed runner must not outlive its host. If the host app crashes or is force-quit it never
+  // gets to stop us, and an orphan would keep claiming work nobody can see. Watch the host's PID
+  // and shut down the normal way (the SIGTERM handlers release the PID file and stop polling).
+  const hostPid = Number(process.env.AGENTTEAMS_RUNNER_HOST_PID);
+  if (Number.isInteger(hostPid) && hostPid > 0) {
+    const watcher = setInterval(() => {
+      try {
+        process.kill(hostPid, 0);
+      } catch (error) {
+        // EPERM means the process exists but belongs to someone else — still alive.
+        if ((error as NodeJS.ErrnoException).code === 'EPERM') return;
+        clearInterval(watcher);
+        // Run the SIGTERM handlers directly. Sending ourselves the signal works on POSIX, but on Windows
+        // it terminates the process at once without running them, leaving the PID file and any AI tool
+        // this runner started behind.
+        if (process.listenerCount('SIGTERM') > 0) process.emit('SIGTERM', 'SIGTERM');
+        else process.exit(0);
+      }
+    }, 5_000);
+    watcher.unref();
+  }
+}
+
 const require = createRequire(import.meta.url);
 const packageJson = require('../package.json') as { version?: string };
 const daemonVersion = packageJson.version ?? '0.0.0';

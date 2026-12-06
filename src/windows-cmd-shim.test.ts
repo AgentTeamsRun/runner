@@ -58,6 +58,33 @@ test('resolveWindowsCmdShimTarget unwraps an npm node-script shim to node plus t
   });
 });
 
+test('resolveWindowsCmdShimTarget leaves the shim alone when the host runtime is not node', () => {
+  const scriptPath = 'C:\\npm\\node_modules\\@sourcegraph\\amp\\dist\\main.js';
+  const deps = {
+    readFile: () => nodeScriptShim('node_modules\\@sourcegraph\\amp\\dist\\main.js'),
+    isFile: (path: string) => path === scriptPath,
+  };
+
+  // A managed runner runs on the host app's runtime: launching the script with it would start the app.
+  assert.equal(resolveWindowsCmdShimTarget('C:\\npm\\amp.cmd', { ...deps, hostIsNode: false }), null);
+  assert.deepEqual(resolveWindowsCmdShimTarget('C:\\npm\\amp.cmd', { ...deps, hostIsNode: true }), {
+    executablePath: process.execPath,
+    leadingArgs: [scriptPath],
+  });
+});
+
+test('resolveWindowsCmdShimTarget still uses a node.exe next to the shim when the host runtime is not node', () => {
+  const bundledNode = 'C:\\npm\\node.exe';
+  const scriptPath = 'C:\\npm\\node_modules\\@sourcegraph\\amp\\dist\\main.js';
+  const target = resolveWindowsCmdShimTarget('C:\\npm\\amp.cmd', {
+    readFile: () => nodeScriptShim('node_modules\\@sourcegraph\\amp\\dist\\main.js'),
+    isFile: (path) => path === scriptPath || path === bundledNode,
+    hostIsNode: false,
+  });
+
+  assert.deepEqual(target, { executablePath: bundledNode, leadingArgs: [scriptPath] });
+});
+
 test('resolveWindowsCmdShimTarget prefers the node.exe that sits next to the shim, as the shim does', () => {
   const target = resolveWindowsCmdShimTarget('C:\\npm\\amp.cmd', {
     readFile: () => nodeScriptShim('node_modules\\amp\\main.js'),
