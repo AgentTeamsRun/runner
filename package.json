@@ -1,6 +1,6 @@
 {
   "name": "@agentteams/runner",
-  "version": "0.0.138",
+  "version": "0.0.139",
   "description": "AgentRunner - Background runner that polls and executes AI agent tasks",
   "type": "module",
   "main": "dist/index.js",
@@ -60,8 +60,7 @@
     "eslint-plugin-import": "^2.32.0",
     "prettier": "^3.8.4",
     "tsx": "^4.22.3",
-    "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-7": "npm:typescript@^7.0.2",
+    "typescript": "7.1.1-rc",
     "typescript-eslint": "^8.61.0"
   }
 }
