@@ -181,7 +181,8 @@ for (const reason of ['timeout', 'cancel'] as const) {
       settled = true;
     });
     try {
-      await downloading;
+      // 느린 환경에서는 요청이 서버에 닿기 전에 시간 제한이 먼저 걸린다. 요청만 기다리면 끝나지 않는다.
+      await Promise.race([downloading, pending]);
       if (reason === 'cancel') requested = true;
       await new Promise<void>((resolve) => setTimeout(resolve, 150));
       assert.equal(settled, true);
